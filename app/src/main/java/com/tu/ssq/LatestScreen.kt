@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tu.ssq.ui.BallsRow
 import com.tu.ssq.ui.Bg
+import com.tu.ssq.ui.CardWhite
 import com.tu.ssq.ui.FaintText
 import com.tu.ssq.ui.GoldColor
 import com.tu.ssq.ui.Ink

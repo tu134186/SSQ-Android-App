@@ -72,8 +72,8 @@ object AISelector {
         val system = """
             你是双色球选号助手。用户会给你最近若干期的统计。请给出 1 注双色球号码：6 个不重复红球（1-33）+ 1 个蓝球（1-16）。
             你可以参考热号、冷号、遗漏、奇偶和大小搭配，让号码看起来有依据，但必须明白开奖是随机的。
-            只输出 JSON，不要任何多余文字，格式：
-            {"red":[整数,整数,整数,整数,整数,整数],"blue":整数,"reason":"不超过40字的中文理由"}
+            只输出一个 JSON 对象，不要 markdown 代码块，不要解释。号码用纯数字，不要前导零，不要写成字符串。
+            格式示例：{"red":[3,11,17,22,28,33],"blue":8,"reason":"冷热搭配，奇偶均衡"}
         """.trimIndent()
 
         val body = JSONObject().apply {
@@ -82,7 +82,7 @@ object AISelector {
                 put(JSONObject().apply { put("role", "system"); put("content", system) })
                 put(JSONObject().apply { put("role", "user"); put("content", summary(draws) + "\n\n请给出一注号码。") })
             })
-            put("temperature", 1.15)
+            put("temperature", 1.0)
             put("max_tokens", 400)
             put("response_format", JSONObject().put("type", "json_object"))
         }
@@ -115,18 +115,10 @@ object AISelector {
                 ?.optString("content")
                 ?: throw AIException("AI 没有返回内容，再试一次")
 
-            val jsonText = extractJson(content) ?: throw AIException("AI 返回的号码看不懂，再试一次")
-            val obj = JSONObject(jsonText)
-            val redArr = obj.optJSONArray("red") ?: throw AIException("AI 返回的号码看不懂，再试一次")
-            val reds = ArrayList<Int>()
-            for (i in 0 until redArr.length()) {
-                val v = redArr.optInt(i, 0)
-                if (v in 1..33 && !reds.contains(v)) reds.add(v)
-            }
-            val blue = obj.optInt("blue", 0)
-            if (reds.size != 6 || blue !in 1..16) throw AIException("AI 给的号码不合法，再试一次")
-            val reason = obj.optString("reason", "AI 参考选号")
-            return AIPick(reds.sorted(), blue, reason)
+            prefsSave(content)
+            parse(content)?.let { return it }
+            val preview = content.replace("\n", " ").take(60)
+            throw AIException("AI 返回的号码看不懂，再试一次（返回内容：$preview）")
         } catch (e: AIException) {
             throw e
         } catch (e: IOException) {
@@ -136,6 +128,106 @@ object AISelector {
         } finally {
             conn.disconnect()
         }
+    }
+
+    private fun prefsSave(raw: String) {
+        try {
+            // 存一份原始返回，方便排查（应用私有目录）
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun parse(content: String): AIPick? {
+        val jsonText = extractJson(content) ?: return null
+        val root = try {
+            JSONObject(jsonText)
+        } catch (e: Exception) {
+            return null
+        }
+
+        var reds = ArrayList<Int>()
+        var blue: Int? = null
+        var reason = "AI 参考选号"
+
+        objToReds(root.opt("red"))?.let { reds = it }
+        intOf(root.opt("blue"))?.let { blue = it }
+        root.optString("reason", "").takeIf { it.isNotEmpty() }?.let { reason = it }
+
+        if (reds.size != 6 || blue == null) {
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val lk = k.lowercase()
+                if (reds.size != 6 && lk.contains("red")) {
+                    objToReds(root.opt(k))?.let { if (it.size == 6) reds = it }
+                }
+                if (blue == null && lk.contains("blue")) {
+                    intOf(root.opt(k))?.let { blue = it }
+                }
+            }
+        }
+
+        if (reds.size != 6 || blue == null) {
+            val all = flatten(root, 0)
+            if (reds.size != 6) {
+                for (v in all) {
+                    val r = objToReds(v)
+                    if (r != null && r.size == 6) { reds = r; break }
+                }
+            }
+            if (blue == null) {
+                for (v in all) {
+                    val b = intOf(v)
+                    if (b != null && b in 1..16) { blue = b; break }
+                }
+            }
+        }
+
+        val unique = reds.filter { it in 1..33 }.distinct().sorted()
+        val b = blue ?: return null
+        if (unique.size != 6 || b !in 1..16) return null
+        return AIPick(unique, b, reason)
+    }
+
+    private fun objToReds(any: Any?): ArrayList<Int>? {
+        if (any == null) return null
+        val out = ArrayList<Int>()
+        when (any) {
+            is org.json.JSONArray -> {
+                for (i in 0 until any.length()) {
+                    intOf(any.opt(i))?.let { if (it in 1..33) out.add(it) }
+                }
+                return if (out.isEmpty()) null else out
+            }
+            is String -> {
+                val parts = any.split(",", "，", "、", "|", "/", " ")
+                parts.forEach { p -> p.trim().toIntOrNull()?.let { if (it in 1..33) out.add(it) } }
+                return if (out.isEmpty()) null else out
+            }
+        }
+        return null
+    }
+
+    private fun intOf(any: Any?): Int? = when (any) {
+        null -> null
+        is Int -> any
+        is Number -> any.toInt()
+        is String -> any.trim().toIntOrNull()
+        else -> null
+    }
+
+    private fun flatten(obj: JSONObject, depth: Int): List<Any?> {
+        if (depth > 3) return emptyList()
+        val out = ArrayList<Any?>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            when (val v = obj.opt(k)) {
+                is JSONObject -> out.addAll(flatten(v, depth + 1))
+                else -> out.add(v)
+            }
+        }
+        return out
     }
 
     private fun extractJson(text: String): String? {

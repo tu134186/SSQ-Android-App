@@ -171,6 +171,11 @@ private fun TicketRow(t: Ticket) {
                     if (t.totalWon > 0) {
                         Text("累计中 ${t.totalWon} 元", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = GoldColor)
                     }
+                    Text("已守 ${store.heldPeriods(t)} 期", fontSize = 10.sp, color = FaintText)
+                    val pending = t.history.values.filter { !it.claimed && !it.expired }.maxByOrNull { it.date }
+                    if (pending != null) {
+                        Text("待兑 ${pending.money} 元 · 剩 ${pending.daysLeft} 天", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = GoldColor)
+                    }
                 }
             }
 

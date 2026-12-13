@@ -37,9 +37,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import android.net.Uri
+import android.content.Intent
 import androidx.compose.ui.unit.sp
 import com.tu.ssq.ui.BallsRow
 import com.tu.ssq.ui.Bg
+import com.tu.ssq.ui.BlueMain
 import com.tu.ssq.ui.CardWhite
 import com.tu.ssq.ui.FaintText
 import com.tu.ssq.ui.GoldColor
@@ -87,6 +91,9 @@ fun LatestScreen() {
             item {
                 if (latest != null) {
                     DrawCard(latest)
+                    if (store.pendingClaims.isNotEmpty()) {
+                        PendingClaimBar()
+                    }
                 } else if (store.loading) {
                     LoadingCard()
                 } else {
@@ -200,6 +207,29 @@ private fun InfoBlock(title: String, value: String, modifier: Modifier = Modifie
 }
 
 @Composable
+fun PendingClaimBar() {
+    val store = LocalStore.current
+    val list = store.pendingClaims
+    val first = list.firstOrNull() ?: return
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(GoldColor.copy(alpha = 0.10f))
+            .border(1.dp, GoldColor.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+            .clickable { store.tab = 2 }
+            .padding(13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("有 ${list.size} 注奖还没兑", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text("最近一注 ${first.second.money} 元，还剩 ${first.second.daysLeft} 天", fontSize = 11.sp, color = SubText)
+        }
+        Text("去兑奖 ›", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = GoldColor)
+    }
+}
+
+@Composable
 fun CountdownCard() {
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -210,6 +240,29 @@ fun CountdownCard() {
     }
 
     val now = Instant.ofEpochMilli(nowMs).atZone(zone)
+    val breakRange = Holiday.springBreakRange(nowMs)
+    if (breakRange != null) {
+        SsqCard {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("春节期间休市", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "${Holiday.text(breakRange.first)} - ${Holiday.text(breakRange.second)}",
+                        fontSize = 11.sp,
+                        color = SubText
+                    )
+                }
+                Text(
+                    "这段时间不开奖，正月初九开市。休市期间买票会在开市后第一期开奖。",
+                    fontSize = 11.5.sp,
+                    color = SubText,
+                    lineHeight = 17.sp
+                )
+            }
+        }
+        return
+    }
     val next = Schedule.nextDraw(now)
     val secs = Duration.between(now, next).seconds.coerceAtLeast(0)
     val days = secs / 86400
@@ -415,7 +468,28 @@ fun PrizeCard(d: Draw) {
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp)
             )
         } else {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
+        }
+
+        val ctx = LocalContext.current
+        val link = d.detailsLink
+        if (!link.isNullOrBlank()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        try {
+                            ctx.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://www.cwl.gov.cn" + link))
+                            )
+                        } catch (e: Exception) {
+                        }
+                    }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("查看官方开奖公告 ↗", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = BlueMain)
+            }
         }
     }
 }

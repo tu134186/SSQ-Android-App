@@ -123,6 +123,28 @@ object Notifier {
         }
     }
 
+    /** 春节休市前一天 20:00 提醒 */
+    fun syncHolidayReminder(ctx: Context, enabled: Boolean) {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pi = PendingIntent.getBroadcast(
+            ctx, 9, Intent(ctx, HolidayReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        am.cancel(pi)
+        if (!enabled) return
+        val start = Holiday.nextBreakStart() ?: return
+        val fire = start - 24L * 3600 * 1000 + 20L * 3600 * 1000
+        if (fire <= System.currentTimeMillis()) return
+        try {
+            am.set(AlarmManager.RTC_WAKEUP, fire, pi)
+        } catch (e: Exception) {
+        }
+    }
+
+    fun notifyHoliday(ctx: Context, start: Long) {
+        show(ctx, 1003, "明天起春节休市", "双色球 ${Holiday.text(start)} 开始休市，正月初九开市。")
+    }
+
     fun notifyDrawTime(ctx: Context) {
         show(ctx, ID_DRAW, "今晚双色球开奖", "21:15 开奖，21:20 后打开就能看到号码。")
     }
@@ -137,12 +159,24 @@ class DrawAlarmReceiver : BroadcastReceiver() {
     }
 }
 
+class HolidayReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val prefs = context.getSharedPreferences("ssq_prefs", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("notify_holiday", false)) {
+            Holiday.nextBreakStart()?.let { Notifier.notifyHoliday(context, it) }
+        }
+    }
+}
+
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         val prefs = context.getSharedPreferences("ssq_prefs", Context.MODE_PRIVATE)
         if (prefs.getBoolean("notify_draw", false)) {
             Notifier.syncDrawReminder(context, true)
+        }
+        if (prefs.getBoolean("notify_holiday", false)) {
+            Notifier.syncHolidayReminder(context, true)
         }
     }
 }

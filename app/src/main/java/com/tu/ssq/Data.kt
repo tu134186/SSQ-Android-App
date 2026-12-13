@@ -61,6 +61,26 @@ data class Draw(
     fun prize(level: Int): Prize? = prizes.firstOrNull { it.type == level }
 }
 
+data class WinRecord(
+    val code: String,
+    val money: Int,
+    val date: Long,
+    val claimed: Boolean = false
+) {
+    val deadline: java.time.LocalDate
+        get() = java.time.Instant.ofEpochMilli(date)
+            .atZone(java.time.ZoneId.systemDefault())
+            .toLocalDate()
+            .plusDays(60)
+
+    val daysLeft: Int
+        get() = java.time.temporal.ChronoUnit.DAYS
+            .between(java.time.LocalDate.now(), deadline)
+            .toInt()
+
+    val expired: Boolean get() = daysLeft < 0
+}
+
 data class Ticket(
     val id: String,
     val reds: List<Int>,
@@ -69,13 +89,13 @@ data class Ticket(
     val createdAt: Long = System.currentTimeMillis(),
     val multiple: Int = 1,
     /** 期号 -> 该期命中金额（已乘倍数），只存中奖的 */
-    val history: Map<String, Int> = emptyMap()
+    val history: Map<String, WinRecord> = emptyMap()
 ) {
     val key: String
         get() = reds.sorted().joinToString(",") + "|" + blue
 
     val cost: Int get() = 2 * multiple.coerceAtLeast(1)
-    val totalWon: Int get() = history.values.sum()
+    val totalWon: Int get() = history.values.sumOf { it.money }
 }
 
 object Lottery {
@@ -215,4 +235,68 @@ object Schedule {
 
     fun dateTimeText(t: ZonedDateTime): String =
         "${t.monthValue}月${t.dayOfMonth}日 " + String.format("%02d:%02d", t.hour, t.minute)
+}
+
+
+/** 春节休市：除夕 ~ 正月初八（用 Android 自带的农历） */
+object Holiday {
+    private var cachedYear = -1
+    private var cached: List<Long> = emptyList()
+
+    private fun springFestivals(around: Long = System.currentTimeMillis()): List<Long> {
+        val year = java.time.Instant.ofEpochMilli(around)
+            .atZone(java.time.ZoneId.systemDefault()).year
+        if (cachedYear == year && cached.isNotEmpty()) return cached
+
+        val out = ArrayList<Long>()
+        val cc = android.icu.util.ChineseCalendar()
+        val zone = java.time.ZoneId.systemDefault()
+        var day = java.time.LocalDate.now().minusDays(40)
+        val end = day.plusDays(440)
+        while (day.isBefore(end)) {
+            val millis = day.atStartOfDay(zone).toInstant().toEpochMilli()
+            cc.timeInMillis = millis
+            val month = cc.get(android.icu.util.ChineseCalendar.MONTH)
+            val d = cc.get(android.icu.util.ChineseCalendar.DATE)
+            if (month == 0 && d == 1) out.add(millis)
+            day = day.plusDays(1)
+        }
+        cached = out
+        cachedYear = year
+        return out
+    }
+
+    /** 当前是否在休市期内，返回 (开始, 结束) */
+    fun springBreakRange(now: Long = System.currentTimeMillis()): Pair<Long, Long>? {
+        val zone = java.time.ZoneId.systemDefault()
+        val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        for (s in springFestivals(now)) {
+            val start = java.time.Instant.ofEpochMilli(s).atZone(zone).toLocalDate().minusDays(1)
+            val end = java.time.Instant.ofEpochMilli(s).atZone(zone).toLocalDate().plusDays(7)
+            if (!today.isBefore(start) && !today.isAfter(end)) {
+                return zone.toInstant(start.atStartOfDay()).toEpochMilli() to
+                    zone.toInstant(end.atStartOfDay()).toEpochMilli()
+            }
+        }
+        return null
+    }
+
+    fun isSpringBreak(now: Long = System.currentTimeMillis()): Boolean = springBreakRange(now) != null
+
+    fun nextBreakStart(now: Long = System.currentTimeMillis()): Long? {
+        val zone = java.time.ZoneId.systemDefault()
+        val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        for (s in springFestivals(now)) {
+            val start = java.time.Instant.ofEpochMilli(s).atZone(zone).toLocalDate().minusDays(1)
+            if (start.isAfter(today)) {
+                return zone.toInstant(start.atStartOfDay()).toEpochMilli()
+            }
+        }
+        return null
+    }
+
+    fun text(millis: Long): String {
+        val f = java.text.SimpleDateFormat("M月d日", java.util.Locale.CHINA)
+        return f.format(java.util.Date(millis))
+    }
 }

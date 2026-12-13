@@ -45,6 +45,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -79,6 +81,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var pendingTab by androidx.compose.runtime.mutableStateOf<Int?>(null)
+
     /**
      * 锁定字体缩放：系统把字体调大时，App 布局会被撑变形（格子变竖长条），
      * 这里统一按 1.0 渲染，保证任何手机、任何系统字体设置下比例一致。
@@ -91,19 +95,56 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingTab = intent?.getStringExtra("ssq_tab")?.toIntOrNull()
         setContent {
             SsqTheme {
-                SsqApp()
+                val tab = pendingTab
+                SsqApp(startTab = tab)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingTab = intent.getStringExtra("ssq_tab")?.toIntOrNull()
     }
 }
 
 @Composable
-fun SsqApp() {
+fun SsqApp(startTab: Int? = null) {
     val context = LocalContext.current.applicationContext
+    val activityContext = LocalContext.current
     val store = remember { AppState(context) }
     val prefs = remember { context.getSharedPreferences("ssq_prefs", android.content.Context.MODE_PRIVATE) }
+
+    // 快捷菜单跳转
+    LaunchedEffect(startTab) {
+        if (startTab != null && startTab in 0..3) store.tab = startTab
+    }
+
+    // 应用锁
+    var locked by remember { mutableStateOf(store.prefBool("app_lock")) }
+    val unlockLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { locked = false }
+
+    fun requestUnlock() {
+        val km = activityContext.getSystemService(android.content.Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+        val i = km?.createConfirmDeviceCredentialIntent("解锁双色球", "验证后查看开奖和我的号码")
+        if (i != null) {
+            try {
+                unlockLauncher.launch(i)
+            } catch (e: Exception) {
+                locked = false
+            }
+        } else {
+            locked = false
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (locked) requestUnlock()
+    }
 
     LaunchedEffect(Unit) {
         ThemeState.dark = prefs.getBoolean("dark", false)
@@ -163,6 +204,57 @@ fun SsqApp() {
                 BottomBar()
             }
             ToastHost()
+
+            if (locked) {
+                LockScreen { requestUnlock() }
+            }
+
+            val winEvent = store.winEvent
+            if (winEvent != null) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { store.winEvent = null },
+                    title = { Text("你的号码中奖了", fontWeight = FontWeight.Bold) },
+                    text = {
+                        Text("第 ${winEvent.code} 期：${winEvent.count} 注中奖，固定奖金共 ${winEvent.money} 元")
+                    },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = {
+                            store.tab = 2
+                            store.winEvent = null
+                        }) { Text("看看是哪几注", color = RedMain) }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(onClick = { store.winEvent = null }) { Text("知道了") }
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun LockScreen(onUnlock: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Bg),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text("🔒", fontSize = 46.sp)
+        Spacer(Modifier.height(12.dp))
+        Text("双色球已锁定", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Spacer(Modifier.height(6.dp))
+        Text("验证后查看开奖和我的号码", fontSize = 12.5.sp, color = SubText)
+        Spacer(Modifier.height(18.dp))
+        Box(
+            Modifier
+                .clip(CircleShape)
+                .background(RedMain)
+                .clickable(onClick = onUnlock)
+                .padding(horizontal = 30.dp, vertical = 12.dp)
+        ) {
+            Text("验证解锁", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
         }
     }
 }

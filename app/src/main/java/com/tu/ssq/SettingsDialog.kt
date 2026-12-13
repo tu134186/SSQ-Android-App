@@ -47,6 +47,9 @@ fun SettingsDialog(onDismiss: () -> Unit) {
     var aiModel by remember { mutableStateOf(store.prefString("ai_model", "deepseek-chat")) }
     var importOpen by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf("") }
+    var appLock by remember { mutableStateOf(store.prefBool("app_lock")) }
+    var notifyHoliday by remember { mutableStateOf(store.prefBool("notify_holiday")) }
+    var showStatement by remember { mutableStateOf(false) }
 
     val permLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -158,6 +161,14 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                     }
                 }
 
+                // 安全
+                SettingsCard("安全") {
+                    ToggleRow("应用锁", "打开 App 需要验证指纹或锁屏密码", appLock) { on ->
+                        appLock = on
+                        store.setPrefBool("app_lock", on)
+                    }
+                }
+
                 // 号码
                 SettingsCard("我的号码") {
                     Row(
@@ -173,6 +184,19 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                         }
                         ActionButton("粘贴导入") { importOpen = true }
                     }
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(40.dp)
+                            .padding(horizontal = 14.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(SoftRed)
+                            .clickable { showStatement = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("年度账单 / 中奖记录", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = RedMain)
+                    }
+                    Spacer(Modifier.height(12.dp))
                 }
 
                 // AI
@@ -241,7 +265,7 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                 // 关于
                 SettingsCard("关于") {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        Text("双色球 1.1.0", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                        Text("双色球 ${BuildConfig.VERSION_NAME}（build ${BuildConfig.VERSION_CODE}）", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "开奖数据来自中国福利彩票发行管理中心。本 App 不是官方应用，只做查询和记录，中奖金额以彩票中心为准。",
@@ -253,6 +277,10 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                 }
             }
         }
+    }
+
+    if (showStatement) {
+        StatementDialog { showStatement = false }
     }
 
     if (importOpen) {

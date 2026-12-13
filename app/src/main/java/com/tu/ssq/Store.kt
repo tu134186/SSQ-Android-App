@@ -34,6 +34,17 @@ class AppState(private val context: Context) {
     var aiKey by mutableStateOf(prefs.getString("ai_key", "") ?: "")
         private set
 
+    var hasMoreHistory by mutableStateOf(true)
+        private set
+    var loadingMore by mutableStateOf(false)
+        private set
+    private var loadedPage = 1
+
+    /** 新一期开奖且自己中奖时，通知界面弹结果 */
+    var winEvent by mutableStateOf<WinEvent?>(null)
+
+    data class WinEvent(val code: String, val count: Int, val money: Int, val best: Int)
+
     init {
         load()
     }
@@ -64,12 +75,20 @@ class AppState(private val context: Context) {
         if (loading) return
         loading = true
         try {
-            val list = withContext(Dispatchers.IO) { Api.fetch(100) }
+            val list = withContext(Dispatchers.IO) {
+                try {
+                    Api.fetch(100, 1)
+                } catch (e: Exception) {
+                    Thread.sleep(1000)
+                    Api.fetch(100, 1)
+                }
+            }
             val oldLatest = draws.firstOrNull()?.code
             val map = LinkedHashMap<String, Draw>()
             for (d in list) map[d.code] = d
             for (d in draws) if (!map.containsKey(d.code)) map[d.code] = d
             draws = map.values.sortedByDescending { it.code }
+            if (loadedPage == 1) hasMoreHistory = list.size >= 100
             lastUpdated = System.currentTimeMillis()
             error = null
             saveDraws()
@@ -79,6 +98,7 @@ class AppState(private val context: Context) {
                 if (oldLatest != null && oldLatest != d.code) {
                     notifyWinners(d)
                 }
+                checkAutoWin(d)
             }
         } catch (e: Exception) {
             if (!silent || draws.isEmpty()) {
@@ -97,7 +117,11 @@ class AppState(private val context: Context) {
             val h = Judge.hit(t, draw)
             if (h.isWinner) {
                 val nh = HashMap(t.history)
-                nh[draw.code] = h.fixedMoney * t.multiple.coerceAtLeast(1)
+                nh[draw.code] = WinRecord(
+                    code = draw.code,
+                    money = h.fixedMoney * t.multiple.coerceAtLeast(1),
+                    date = System.currentTimeMillis()
+                )
                 list = list.toMutableList().also { it[i] = t.copy(history = nh) }
                 changed = true
             }
@@ -193,6 +217,110 @@ class AppState(private val context: Context) {
             }
             return Summary(winner, money, best)
         }
+
+    // ---- 兑奖 / 守号 / 账单 ----
+
+    val pendingClaims: List<Pair<Ticket, WinRecord>>
+        get() {
+            val out = ArrayList<Pair<Ticket, WinRecord>>()
+            tickets.forEach { t ->
+                t.history.values.forEach { r ->
+                    if (!r.claimed && !r.expired) out.add(t to r)
+                }
+            }
+            return out.sortedByDescending { it.second.date }
+        }
+
+    val winTimeline: List<Pair<Ticket, WinRecord>>
+        get() {
+            val out = ArrayList<Pair<Ticket, WinRecord>>()
+            tickets.forEach { t -> t.history.values.forEach { out.add(t to it) } }
+            return out.sortedByDescending { it.second.date }
+        }
+
+    fun markClaimed(ticketId: String, code: String) {
+        tickets = tickets.map { t ->
+            if (t.id == ticketId) {
+                val r = t.history[code] ?: return@map t
+                val nh = HashMap(t.history)
+                nh[code] = r.copy(claimed = true)
+                t.copy(history = nh)
+            } else t
+        }
+        saveTickets()
+        toast = "已标记为兑奖"
+    }
+
+    fun heldPeriods(t: Ticket): Int {
+        val f = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA)
+        val start = f.format(java.util.Date(t.createdAt))
+        return draws.count { it.dateText >= start }
+    }
+
+    data class Yearly(val year: Int, val cost: Int, val won: Int, val tickets: Int, val wins: Int) {
+        val profit: Int get() = won - cost
+    }
+
+    val yearly: Yearly
+        get() {
+            val y = java.time.LocalDate.now().year
+            var cost = 0
+            var won = 0
+            var cnt = 0
+            var wins = 0
+            tickets.forEach { t ->
+                val ty = java.time.Instant.ofEpochMilli(t.createdAt)
+                    .atZone(java.time.ZoneId.systemDefault()).year
+                if (ty == y) { cost += t.cost; cnt++ }
+                t.history.values.forEach { r ->
+                    val ry = java.time.Instant.ofEpochMilli(r.date)
+                        .atZone(java.time.ZoneId.systemDefault()).year
+                    if (ry == y) { won += r.money; wins++ }
+                }
+            }
+            return Yearly(y, cost, won, cnt, wins)
+        }
+
+    private fun checkAutoWin(draw: Draw) {
+        val seen = prefs.getString("last_seen_draw", null)
+        if (seen != null && seen != draw.code) {
+            val winners = tickets.mapNotNull { t ->
+                val h = Judge.hit(t, draw)
+                if (h.isWinner) t to h else null
+            }
+            if (winners.isNotEmpty()) {
+                val money = winners.sumOf { it.second.fixedMoney * it.first.multiple.coerceAtLeast(1) }
+                val best = winners.minByOrNull { it.second.level }?.second?.level ?: 0
+                winEvent = WinEvent(draw.code, winners.size, money, best)
+            }
+        }
+        prefs.edit().putString("last_seen_draw", draw.code).apply()
+    }
+
+    /** 再往前加载 100 期 */
+    suspend fun loadMore() {
+        if (loadingMore || !hasMoreHistory) return
+        loadingMore = true
+        try {
+            val next = loadedPage + 1
+            val list = withContext(Dispatchers.IO) { Api.fetch(next * 100, next) }
+            if (list.isEmpty()) {
+                hasMoreHistory = false
+            } else {
+                val map = LinkedHashMap<String, Draw>()
+                draws.forEach { map[it.code] = it }
+                list.forEach { if (!map.containsKey(it.code)) map[it.code] = it }
+                draws = map.values.sortedByDescending { it.code }
+                loadedPage = next
+                if (list.size < 100) hasMoreHistory = false
+                saveDraws()
+            }
+        } catch (e: Exception) {
+            toast = "加载失败，稍后再试"
+        } finally {
+            loadingMore = false
+        }
+    }
 
     // ---- 导入导出 ----
 

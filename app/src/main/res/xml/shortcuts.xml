@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="latest"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_latest"
+        android:shortcutLongLabel="@string/sc_latest">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.tu.ssq"
+            android:targetClass="com.tu.ssq.MainActivity">
+            <extra android:name="ssq_tab" android:value="0" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="tickets"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_tickets"
+        android:shortcutLongLabel="@string/sc_tickets">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.tu.ssq"
+            android:targetClass="com.tu.ssq.MainActivity">
+            <extra android:name="ssq_tab" android:value="2" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="stats"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_stats"
+        android:shortcutLongLabel="@string/sc_stats">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.tu.ssq"
+            android:targetClass="com.tu.ssq.MainActivity">
+            <extra android:name="ssq_tab" android:value="3" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">双色球</string>
+    <string name="sc_latest">看开奖</string>
+    <string name="sc_tickets">我的号码</string>
+    <string name="sc_stats">AI 选号</string>
 </resources>

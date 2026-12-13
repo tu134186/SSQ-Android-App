@@ -10,8 +10,10 @@ object Api {
     private const val ENDPOINT =
         "https://www.cwl.gov.cn/cwl_admin/front/cwlkj/search/kjxx/findDrawNotice"
 
-    fun fetch(limit: Int = 100): List<Draw> {
-        val url = URL("$ENDPOINT?name=ssq&issueCount=$limit&pageNo=1&pageSize=$limit&systemType=PC")
+    fun fetch(limit: Int = 100, page: Int = 1): List<Draw> {
+        // 官方接口翻页：issueCount 必须 >= 页码 × 100
+        val issueCount = maxOf(limit, page * 100)
+        val url = URL("$ENDPOINT?name=ssq&issueCount=$issueCount&pageNo=$page&pageSize=100&systemType=PC")
         val conn = url.openConnection() as HttpURLConnection
         try {
             conn.requestMethod = "GET"
@@ -140,7 +142,13 @@ object Api {
                 put("createdAt", t.createdAt)
                 put("multiple", t.multiple)
                 val h = JSONObject()
-                t.history.forEach { (k, v) -> h.put(k, v) }
+                t.history.forEach { (k, v) ->
+                    h.put(k, JSONObject().apply {
+                        put("money", v.money)
+                        put("date", v.date)
+                        put("claimed", v.claimed)
+                    })
+                }
                 put("history", h)
             })
         }
@@ -156,13 +164,24 @@ object Api {
                 val ra = o.optJSONArray("reds") ?: JSONArray()
                 val reds = ArrayList<Int>()
                 for (j in 0 until ra.length()) reds.add(ra.optInt(j))
-                val history = HashMap<String, Int>()
+                val history = HashMap<String, WinRecord>()
                 val ho = o.optJSONObject("history")
                 if (ho != null) {
                     val it = ho.keys()
                     while (it.hasNext()) {
                         val k = it.next()
-                        history[k] = ho.optInt(k)
+                        val vo = ho.optJSONObject(k)
+                        if (vo != null) {
+                            history[k] = WinRecord(
+                                code = k,
+                                money = vo.optInt("money", 0),
+                                date = vo.optLong("date", System.currentTimeMillis()),
+                                claimed = vo.optBoolean("claimed", false)
+                            )
+                        } else {
+                            // 旧版本只存了金额
+                            history[k] = WinRecord(k, ho.optInt(k), System.currentTimeMillis())
+                        }
                     }
                 }
                 out.add(

@@ -1,0 +1,66 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Prepare signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > keystore.jks
+            echo "已从 GitHub Secret 恢复签名密钥"
+          elif [ ! -f keystore.jks ]; then
+            echo "生成签名密钥（仅第一次）"
+            keytool -genkeypair -v -keystore keystore.jks -alias ssq \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass ssq2024key -keypass ssq2024key \
+              -dname "CN=SSQ, OU=Personal, O=Personal, L=Shenzhen, S=Guangdong, C=CN"
+          else
+            echo "使用仓库里已有的签名密钥"
+          fi
+          ls -l keystore.jks
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Build release APK
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Show outputs
+        if: always()
+        run: |
+          find app/build/outputs -type f | head -20 || true
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SSQ-apk
+          path: app/build/outputs/apk/release/*.apk
+          retention-days: 30
+
+      - name: Upload keystore for reuse
+        uses: actions/upload-artifact@v4
+        with:
+          name: keystore
+          path: keystore.jks
+          retention-days: 90

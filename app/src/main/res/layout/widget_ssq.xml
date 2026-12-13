@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="12dp"
+    android:background="@drawable/bg_widget">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="双色球"
+            android:textColor="@color/widget_text"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_date"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="end"
+            android:text=""
+            android:textColor="@color/widget_sub"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="9dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/ball1"
+            style="@style/WidgetBall.Red" />
+
+        <TextView
+            android:id="@+id/ball2"
+            style="@style/WidgetBall.Red" />
+
+        <TextView
+            android:id="@+id/ball3"
+            style="@style/WidgetBall.Red" />
+
+        <TextView
+            android:id="@+id/ball4"
+            style="@style/WidgetBall.Red" />
+
+        <TextView
+            android:id="@+id/ball5"
+            style="@style/WidgetBall.Red" />
+
+        <TextView
+            android:id="@+id/ball6"
+            style="@style/WidgetBall.Red" />
+
+        <TextView
+            android:id="@+id/ball7"
+            style="@style/WidgetBall.Blue" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_countdown"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="7dp"
+        android:text=""
+        android:textColor="@color/widget_red"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+</LinearLayout>

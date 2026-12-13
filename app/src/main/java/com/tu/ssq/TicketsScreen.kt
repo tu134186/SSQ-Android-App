@@ -94,7 +94,7 @@ fun TicketsScreen() {
         }
 
         LazyColumn(
-            Modifier.fillMaxSize(),
+            Modifier.weight(1f),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -156,72 +156,73 @@ fun TicketsScreen() {
                 )
             }
         }
-    }
-
-    if (selecting) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .background(CardWhite)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(
+    
+        if (selecting) {
+            Row(
                 Modifier
-                    .weight(1f)
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(SoftRed)
-                    .clickable {
-                        selected = if (selected.size == store.tickets.size) emptySet()
-                        else store.tickets.map { it.id }.toSet()
-                    },
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .background(CardWhite)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    if (selected.size == store.tickets.size && store.tickets.isNotEmpty()) "取消全选" else "全选",
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = RedMain
-                )
-            }
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(if (selected.isEmpty()) FaintText else RedMain)
-                    .clickable(enabled = selected.isNotEmpty()) { confirmDelete = true },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    if (selected.isEmpty()) "删除" else "删除 ${selected.size} 注",
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(42.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(SoftRed)
+                        .clickable {
+                            selected = if (selected.size == store.tickets.size) emptySet()
+                            else store.tickets.map { it.id }.toSet()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        if (selected.size == store.tickets.size && store.tickets.isNotEmpty()) "取消全选" else "全选",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = RedMain
+                    )
+                }
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(42.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(if (selected.isEmpty()) FaintText else RedMain)
+                        .clickable(enabled = selected.isNotEmpty()) { confirmDelete = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        if (selected.isEmpty()) "删除" else "删除 ${selected.size} 注",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
             }
         }
-    }
 
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("删除 ${selected.size} 注？") },
-            text = { Text("删除后这些号码记录就没了，不能恢复。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    store.deleteTickets(selected)
-                    selected = emptySet()
-                    selecting = false
-                    confirmDelete = false
-                }) { Text("删除", color = RedMain) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("取消") }
-            }
-        )
-    }
+        if (confirmDelete) {
+            AlertDialog(
+                onDismissRequest = { confirmDelete = false },
+                title = { Text("删除 ${selected.size} 注？") },
+                text = { Text("删除后这些号码记录就没了，不能恢复。") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        store.deleteTickets(selected)
+                        selected = emptySet()
+                        selecting = false
+                        confirmDelete = false
+                    }) { Text("删除", color = RedMain) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmDelete = false }) { Text("取消") }
+                }
+            )
+        }
+
+}
 
     if (showPicker) {
         NumberPickerDialog { showPicker = false }

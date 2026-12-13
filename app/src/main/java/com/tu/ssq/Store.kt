@@ -174,6 +174,16 @@ class AppState(private val context: Context) {
         return added
     }
 
+    fun deleteTickets(ids: Set<String>): Int {
+        val n = tickets.count { ids.contains(it.id) }
+        if (n > 0) {
+            tickets = tickets.filterNot { ids.contains(it.id) }
+            saveTickets()
+            toast = "已删除 $n 注"
+        }
+        return n
+    }
+
     fun deleteTicket(id: String) {
         tickets = tickets.filterNot { it.id == id }
         saveTickets()
@@ -195,7 +205,7 @@ class AppState(private val context: Context) {
                 won += t.totalWon
             }
             val period = latest?.let { d ->
-                tickets.sumOf { it.history[d.code] ?: 0 }
+                tickets.sumOf { it.history[d.code]?.money ?: 0 }
             } ?: 0
             return Ledger(cost, won, period, tickets.size)
         }

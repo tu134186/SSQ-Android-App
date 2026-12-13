@@ -46,6 +46,9 @@ import com.tu.ssq.ui.SubText
 fun TicketsScreen() {
     val store = LocalStore.current
     var showPicker by remember { mutableStateOf(false) }
+    var selecting by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(setOf<String>()) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     val subtitle = if (store.tickets.isEmpty()) {
         "把买过的号码存进来，开奖自动算"
@@ -57,16 +60,36 @@ fun TicketsScreen() {
 
     Column(Modifier.fillMaxSize()) {
         PageHeader("我的号码", subtitle) {
-            Box(
-                Modifier
-                    .height(32.dp)
-                    .clip(CircleShape)
-                    .background(RedMain)
-                    .clickable { showPicker = true }
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("+ 添加", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                if (store.tickets.isNotEmpty()) {
+                    Text(
+                        if (selecting) "完成" else "多选",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SubText,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                selecting = !selecting
+                                selected = emptySet()
+                            }
+                            .padding(horizontal = 4.dp, vertical = 4.dp)
+                    )
+                }
+                Box(
+                    Modifier
+                        .height(32.dp)
+                        .clip(CircleShape)
+                        .background(RedMain)
+                        .clickable { showPicker = true }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("+ 添加", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                }
             }
         }
 
@@ -91,7 +114,13 @@ fun TicketsScreen() {
                     }
                 }
                 items(store.tickets, key = { it.id }) { t ->
-                    TicketRow(t)
+                    TicketRow(
+                        t,
+                        showActions = !selecting,
+                        selected = if (selecting) selected.contains(t.id) else null
+                    ) {
+                        selected = if (selected.contains(t.id)) selected - t.id else selected + t.id
+                    }
                 }
                 item {
                     Box(
@@ -129,13 +158,83 @@ fun TicketsScreen() {
         }
     }
 
+    if (selecting) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(CardWhite)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(SoftRed)
+                    .clickable {
+                        selected = if (selected.size == store.tickets.size) emptySet()
+                        else store.tickets.map { it.id }.toSet()
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    if (selected.size == store.tickets.size && store.tickets.isNotEmpty()) "取消全选" else "全选",
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = RedMain
+                )
+            }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(if (selected.isEmpty()) FaintText else RedMain)
+                    .clickable(enabled = selected.isNotEmpty()) { confirmDelete = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    if (selected.isEmpty()) "删除" else "删除 ${selected.size} 注",
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
+        }
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("删除 ${selected.size} 注？") },
+            text = { Text("删除后这些号码记录就没了，不能恢复。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.deleteTickets(selected)
+                    selected = emptySet()
+                    selecting = false
+                    confirmDelete = false
+                }) { Text("删除", color = RedMain) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("取消") }
+            }
+        )
+    }
+
     if (showPicker) {
         NumberPickerDialog { showPicker = false }
     }
 }
 
 @Composable
-private fun TicketRow(t: Ticket) {
+private fun TicketRow(
+    t: Ticket,
+    showActions: Boolean = true,
+    selected: Boolean? = null,
+    onToggle: () -> Unit = {}
+) {
     val store = LocalStore.current
     val hit = store.hit(t)
     var confirm by remember { mutableStateOf(false) }
@@ -144,9 +243,23 @@ private fun TicketRow(t: Ticket) {
         Row(
             Modifier
                 .fillMaxWidth()
+                .clickable(enabled = selected != null, onClick = onToggle)
                 .padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (selected != null) {
+                Box(
+                    Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) RedMain else CardWhite)
+                        .border(1.5.dp, if (selected) RedMain else LineColor, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (selected) Text("✓", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(8.dp))
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     t.reds.forEach { Ball(it, false, 22.dp) }
@@ -201,6 +314,7 @@ private fun TicketRow(t: Ticket) {
                 }
             }
 
+            if (showActions) {
             Spacer(Modifier.width(6.dp))
             Text(
                 "✕",
@@ -211,6 +325,7 @@ private fun TicketRow(t: Ticket) {
                     .clickable { confirm = true }
                     .padding(6.dp)
             )
+            }
         }
     }
 

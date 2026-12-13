@@ -65,7 +65,8 @@ object Api {
                     poolmoney = o.optString("poolmoney", ""),
                     sales = o.optString("sales", ""),
                     content = o.optString("content", ""),
-                    prizes = prizes
+                    prizes = prizes,
+                    detailsLink = o.optString("detailsLink", "")
                 )
             )
         }
@@ -81,6 +82,7 @@ object Api {
         put("poolmoney", d.poolmoney ?: "")
         put("sales", d.sales ?: "")
         put("content", d.content ?: "")
+        put("detailsLink", d.detailsLink ?: "")
         val pa = JSONArray()
         d.prizes.forEach { p ->
             pa.put(JSONObject().apply {
@@ -121,7 +123,8 @@ object Api {
                         poolmoney = o.optString("poolmoney"),
                         sales = o.optString("sales"),
                         content = o.optString("content"),
-                        prizes = prizes
+                        prizes = prizes,
+                        detailsLink = o.optString("detailsLink", "")
                     )
                 )
             }

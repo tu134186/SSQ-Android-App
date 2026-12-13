@@ -25,7 +25,8 @@ data class Draw(
     val poolmoney: String?,
     val sales: String?,
     val content: String?,
-    val prizes: List<Prize>
+    val prizes: List<Prize>,
+    val detailsLink: String? = null
 ) {
     val reds: List<Int>
         get() = red.split(",").mapNotNull { it.trim().toIntOrNull() }
@@ -274,8 +275,8 @@ object Holiday {
             val start = java.time.Instant.ofEpochMilli(s).atZone(zone).toLocalDate().minusDays(1)
             val end = java.time.Instant.ofEpochMilli(s).atZone(zone).toLocalDate().plusDays(7)
             if (!today.isBefore(start) && !today.isAfter(end)) {
-                return zone.toInstant(start.atStartOfDay()).toEpochMilli() to
-                    zone.toInstant(end.atStartOfDay()).toEpochMilli()
+                return start.atStartOfDay(zone).toInstant().toEpochMilli() to
+                    end.atStartOfDay(zone).toInstant().toEpochMilli()
             }
         }
         return null
@@ -289,7 +290,7 @@ object Holiday {
         for (s in springFestivals(now)) {
             val start = java.time.Instant.ofEpochMilli(s).atZone(zone).toLocalDate().minusDays(1)
             if (start.isAfter(today)) {
-                return zone.toInstant(start.atStartOfDay()).toEpochMilli()
+                return start.atStartOfDay(zone).toInstant().toEpochMilli()
             }
         }
         return null

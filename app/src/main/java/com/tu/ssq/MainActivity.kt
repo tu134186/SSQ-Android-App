@@ -1,6 +1,7 @@
 package com.tu.ssq
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity

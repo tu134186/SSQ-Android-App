@@ -40,6 +40,7 @@ import com.tu.ssq.ui.LocalStore
 import com.tu.ssq.ui.RedMain
 import com.tu.ssq.ui.SoftRed
 import com.tu.ssq.ui.SsqCard
+import com.tu.ssq.ui.SoftBlue
 import com.tu.ssq.ui.SubText
 
 @Composable

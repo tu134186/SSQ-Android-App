@@ -11,8 +11,8 @@ android {
         applicationId = "com.tu.ssq"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.3.5"
+        versionCode = 7
+        versionName = "1.3.8"
     }
 
     signingConfigs {

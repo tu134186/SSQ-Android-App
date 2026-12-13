@@ -293,7 +293,22 @@ private fun TicketRow(
                 }
             }
 
-            if (hit != null) {
+            if (store.isPending(t)) {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        "待开奖",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = BlueMain,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(SoftBlue)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text("下一期开奖后自动对奖", fontSize = 10.sp, color = FaintText, maxLines = 1)
+                }
+            } else if (hit != null) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         if (hit.isWinner) hit.levelName else "没中",

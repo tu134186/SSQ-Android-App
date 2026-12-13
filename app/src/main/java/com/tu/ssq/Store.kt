@@ -189,10 +189,32 @@ class AppState(private val context: Context) {
         saveTickets()
     }
 
+    /** 这注是否在最新一期开奖之后才记的（还没参加开奖） */
+    fun isPending(t: Ticket): Boolean {
+        val d = latest ?: return false
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA)
+        val day = try {
+            fmt.parse(d.dateText)
+        } catch (e: Exception) {
+            return false
+        } ?: return false
+        val cal = java.util.Calendar.getInstance()
+        cal.time = day
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 21)
+        cal.set(java.util.Calendar.MINUTE, 15)
+        cal.set(java.util.Calendar.SECOND, 0)
+        cal.set(java.util.Calendar.MILLISECOND, 0)
+        return t.createdAt > cal.timeInMillis
+    }
+
     fun hit(t: Ticket): HitInfo? {
         val d = latest ?: return null
+        if (isPending(t)) return null
         return Judge.hit(t, d)
     }
+
+    val pendingCount: Int
+        get() = tickets.count { isPending(it) }
 
     data class Ledger(val cost: Int, val won: Int, val thisPeriod: Int, val count: Int)
 

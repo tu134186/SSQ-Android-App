@@ -390,6 +390,14 @@ fun TicketSummaryCard() {
                         color = SubText,
                         maxLines = 1
                     )
+                } else if (store.pendingCount == store.tickets.size) {
+                    Text(
+                        "我的 ${store.tickets.size} 注已记好",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Ink
+                    )
+                    Text("等下一期开奖后自动对奖 · 点这里管理号码", fontSize = 11.5.sp, color = SubText, maxLines = 1)
                 } else {
                     Text(
                         "我的 ${store.tickets.size} 注，这期没有中奖",

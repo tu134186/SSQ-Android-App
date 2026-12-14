@@ -428,13 +428,15 @@ private fun TrendCard(recent: List<Draw>) {
 
 @Composable
 private fun TrendRow(title: String, values: List<Int>, min: Int, max: Int, color: Color, suffix: String) {
+    val avg = if (values.isEmpty()) 0 else values.sum() / values.size
+    val last = values.lastOrNull() ?: 0
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = SubText)
             Spacer(Modifier.weight(1f))
-            values.lastOrNull()?.let {
-                Text("$it$suffix", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = color)
-            }
+            Text("均值 $avg", fontSize = 10.5.sp, color = FaintText)
+            Spacer(Modifier.width(6.dp))
+            Text("上期 $last$suffix", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = color)
         }
         Spacer(Modifier.height(4.dp))
         Sparkline(values, min, max, color)

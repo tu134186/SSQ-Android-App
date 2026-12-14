@@ -16,6 +16,7 @@ import java.util.UUID
 class AppState(private val context: Context) {
     private val prefs = context.getSharedPreferences("ssq_prefs", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var retryCount = 0
 
     var draws by mutableStateOf<List<Draw>>(emptyList())
         private set
@@ -97,6 +98,7 @@ class AppState(private val context: Context) {
             lastUpdated = System.currentTimeMillis()
             error = null
             saveDraws()
+            retryCount = 0
             if (manual) toast = "已是最新"
 
             draws.firstOrNull()?.let { d ->
@@ -110,10 +112,13 @@ class AppState(private val context: Context) {
             if (!silent || draws.isEmpty()) {
                 error = if (e is java.io.IOException) "网络连不上，检查一下网络再试" else "开奖数据读取失败，稍后再试"
             }
-            // 30 秒后悄悄重试一次
-            scope.launch {
-                delay(30_000)
-                refresh(silent = true)
+            // 30 秒后悄悄重试（最多 3 次）
+            if (retryCount < 3) {
+                retryCount++
+                scope.launch {
+                    delay(30_000)
+                    refresh(silent = true)
+                }
             }
         } finally {
             loading = false
@@ -124,6 +129,8 @@ class AppState(private val context: Context) {
         var list = tickets
         var changed = false
         list.forEachIndexed { i, t ->
+            // 开奖之后才记的票没参加这期
+            if (isPending(t)) return@forEachIndexed
             if (t.history.containsKey(draw.code)) return@forEachIndexed
             val h = Judge.hit(t, draw)
             if (h.isWinner) {
@@ -146,6 +153,7 @@ class AppState(private val context: Context) {
     private fun notifyWinners(draw: Draw) {
         if (!prefBool("notify_win") || tickets.isEmpty()) return
         val winners = tickets.mapNotNull { t ->
+            if (isPending(t)) return@mapNotNull null
             val h = Judge.hit(t, draw)
             if (h.isWinner) t to h else null
         }
@@ -294,10 +302,21 @@ class AppState(private val context: Context) {
         toast = "已标记为兑奖"
     }
 
+    private val heldCache = HashMap<String, Int>()
+    private var heldCacheKey = ""
+
     fun heldPeriods(t: Ticket): Int {
+        val key = draws.firstOrNull()?.code ?: ""
+        if (heldCacheKey != key) {
+            heldCache.clear()
+            heldCacheKey = key
+        }
+        heldCache[t.id]?.let { return it }
         val f = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA)
         val start = f.format(java.util.Date(t.createdAt))
-        return draws.count { it.dateText >= start }
+        val n = draws.count { it.dateText >= start }
+        heldCache[t.id] = n
+        return n
     }
 
     data class Yearly(val year: Int, val cost: Int, val won: Int, val tickets: Int, val wins: Int) {

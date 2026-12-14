@@ -88,6 +88,8 @@ fun StatsScreen() {
             if (recent.isEmpty()) {
                 item { LoadingCard() }
             } else {
+                item { TrendCard(recent) }
+
                 item {
                     SsqCard {
                         Column(Modifier.padding(14.dp)) {
@@ -395,5 +397,82 @@ private fun AICard() {
             Spacer(Modifier.height(8.dp))
             Text("彩票是独立随机事件，AI 号码只是参考，不能预测结果。", fontSize = 10.sp, color = FaintText)
         }
+    }
+}
+
+
+// MARK: 走势图
+
+@Composable
+private fun TrendCard(recent: List<Draw>) {
+    val sums = recent.reversed().map { it.reds.sum() }
+    val spans = recent.reversed().map { (it.reds.maxOrNull() ?: 0) - (it.reds.minOrNull() ?: 0) }
+    val odds = recent.reversed().map { d -> d.reds.count { it % 2 == 1 } }
+
+    SsqCard {
+        Column(Modifier.padding(14.dp)) {
+            Row(Modifier.fillMaxWidth()) {
+                Text("走势", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Spacer(Modifier.weight(1f))
+                Text("近 ${recent.size} 期，从旧到新", fontSize = 10.5.sp, color = FaintText)
+            }
+            Spacer(Modifier.height(12.dp))
+            TrendRow("和值", sums, 21, 183, RedMain, "")
+            Spacer(Modifier.height(10.dp))
+            TrendRow("跨度", spans, 0, 33, BlueMain, "")
+            Spacer(Modifier.height(10.dp))
+            TrendRow("奇数个数", odds, 0, 6, GoldColor, " 个")
+        }
+    }
+}
+
+@Composable
+private fun TrendRow(title: String, values: List<Int>, min: Int, max: Int, color: Color, suffix: String) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = SubText)
+            Spacer(Modifier.weight(1f))
+            values.lastOrNull()?.let {
+                Text("$it$suffix", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = color)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Sparkline(values, min, max, color)
+    }
+}
+
+@Composable
+private fun Sparkline(values: List<Int>, min: Int, max: Int, color: Color) {
+    androidx.compose.foundation.Canvas(
+        Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+    ) {
+        if (values.isEmpty()) return@Canvas
+        val span = (max - min).coerceAtLeast(1).toFloat()
+        val step = if (values.size > 1) size.width / (values.size - 1) else size.width
+        val path = androidx.compose.ui.graphics.Path()
+        values.forEachIndexed { i, v ->
+            val t = ((v - min) / span).coerceIn(0f, 1f)
+            val x = i * step
+            val y = size.height - t * size.height
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(
+            path,
+            color,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = 2.dp.toPx(),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                join = androidx.compose.ui.graphics.StrokeJoin.Round
+            )
+        )
+        val last = values.last()
+        val t = ((last - min) / span).coerceIn(0f, 1f)
+        drawCircle(
+            color,
+            radius = 3.dp.toPx(),
+            center = androidx.compose.ui.geometry.Offset((values.size - 1) * step, size.height - t * size.height)
+        )
     }
 }

@@ -199,6 +199,38 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                     Spacer(Modifier.height(12.dp))
                 }
 
+                // 附近
+                SettingsCard("附近") {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(SoftRed)
+                                .clickable {
+                                    try {
+                                        val i = android.content.Intent(
+                                            android.content.Intent.ACTION_VIEW,
+                                            android.net.Uri.parse("geo:0,0?q=福利彩票")
+                                        )
+                                        ctx.startActivity(i)
+                                    } catch (e: Exception) {
+                                        store.toast = "没有找到地图应用"
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("找附近福利彩票店", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = RedMain)
+                        }
+                    }
+                }
+
                 // AI
                 SettingsCard("DeepSeek AI 选号") {
                     Text(

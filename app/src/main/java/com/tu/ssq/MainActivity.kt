@@ -52,6 +52,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -194,12 +196,31 @@ fun SsqApp(startTab: Int? = null) {
                             .widthIn(max = 540.dp)
                             .fillMaxWidth()
                     ) {
-                        when (store.tab) {
-                            0 -> LatestScreen()
-                            1 -> HistoryScreen()
-                            2 -> TicketsScreen()
-                            else -> StatsScreen()
-                        }
+                        // 四个页面常驻，只移出屏幕/透明，切换时保留滚动位置
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .offset(x = if (store.tab == 0) 0.dp else 3000.dp)
+                                .alpha(if (store.tab == 0) 1f else 0f)
+                        ) { LatestScreen() }
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .offset(x = if (store.tab == 1) 0.dp else 3000.dp)
+                                .alpha(if (store.tab == 1) 1f else 0f)
+                        ) { HistoryScreen() }
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .offset(x = if (store.tab == 2) 0.dp else 3000.dp)
+                                .alpha(if (store.tab == 2) 1f else 0f)
+                        ) { TicketsScreen() }
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .offset(x = if (store.tab == 3) 0.dp else 3000.dp)
+                                .alpha(if (store.tab == 3) 1f else 0f)
+                        ) { StatsScreen() }
                     }
                 }
                 BottomBar()
@@ -411,10 +432,20 @@ fun ErrorBar(text: String) {
 @Composable
 fun FooterNote() {
     val store = LocalStore.current
-    val updated = store.lastUpdated?.let {
-        val f = java.text.SimpleDateFormat("M月d日 HH:mm", java.util.Locale.CHINA)
-        "更新于 " + f.format(java.util.Date(it))
-    } ?: "还没有更新过"
+    val ts = store.lastUpdated
+    val minutesAgo = ts?.let { ((System.currentTimeMillis() - it) / 60000).toInt() }
+    val stale = (minutesAgo ?: 0) >= 30
+    val updated = if (ts == null) {
+        "还没有更新过"
+    } else {
+        val sec = ((System.currentTimeMillis() - ts) / 1000).toInt()
+        when {
+            sec < 60 -> "刚刚更新"
+            sec < 3600 -> "${sec / 60} 分钟前更新"
+            sec < 86400 -> "${sec / 3600} 小时前更新"
+            else -> java.text.SimpleDateFormat("M月d日 HH:mm", java.util.Locale.CHINA).format(java.util.Date(ts)) + " 更新"
+        }
+    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -422,6 +453,6 @@ fun FooterNote() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text("数据来源：中国福利彩票发行管理中心", fontSize = 11.sp, color = FaintText)
-        Text(updated, fontSize = 11.sp, color = FaintText)
+        Text(if (stale) "$updated，下拉刷新" else updated, fontSize = 11.sp, color = if (stale) GoldColor else FaintText)
     }
 }

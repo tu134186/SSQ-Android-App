@@ -230,7 +230,7 @@ private fun sharePoster(ctx: Context, y: AppState.Yearly) {
     val bg = Paint().apply {
         shader = LinearGradient(
             0f, 0f, w.toFloat(), h.toFloat(),
-            AColor.parseColor("#C62828"), AColor.parseColor("#67090D"),
+            AColor.parseColor("#B71C1C"), AColor.parseColor("#3E0407"),
             Shader.TileMode.CLAMP
         )
     }

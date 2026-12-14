@@ -4,13 +4,18 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.ZonedDateTime
 import java.util.UUID
 
 class AppState(private val context: Context) {
     private val prefs = context.getSharedPreferences("ssq_prefs", Context.MODE_PRIVATE)
+    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     var draws by mutableStateOf<List<Draw>>(emptyList())
         private set
@@ -71,7 +76,7 @@ class AppState(private val context: Context) {
             return d.dateText < dayText(Schedule.lastDraw())
         }
 
-    suspend fun refresh(silent: Boolean = false) {
+    suspend fun refresh(silent: Boolean = false, manual: Boolean = false) {
         if (loading) return
         loading = true
         try {
@@ -92,6 +97,7 @@ class AppState(private val context: Context) {
             lastUpdated = System.currentTimeMillis()
             error = null
             saveDraws()
+            if (manual) toast = "已是最新"
 
             draws.firstOrNull()?.let { d ->
                 recordHits(d)
@@ -103,6 +109,11 @@ class AppState(private val context: Context) {
         } catch (e: Exception) {
             if (!silent || draws.isEmpty()) {
                 error = if (e is java.io.IOException) "网络连不上，检查一下网络再试" else "开奖数据读取失败，稍后再试"
+            }
+            // 30 秒后悄悄重试一次
+            scope.launch {
+                delay(30_000)
+                refresh(silent = true)
             }
         } finally {
             loading = false

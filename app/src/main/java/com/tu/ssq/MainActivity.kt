@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import com.tu.ssq.ui.Bg
 import com.tu.ssq.ui.CardWhite
 import com.tu.ssq.ui.FaintText
+import com.tu.ssq.ui.GoldColor
 import com.tu.ssq.ui.Ink
 import com.tu.ssq.ui.LineColor
 import com.tu.ssq.ui.LocalStore
